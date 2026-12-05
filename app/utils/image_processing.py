@@ -19,7 +19,7 @@ def decode_and_preprocess(image_bytes: bytes, max_bytes: int) -> np.ndarray:
     try:
         with Image.open(io.BytesIO(image_bytes)) as image:
             image.verify()
-    except (UnidentifiedImageError, OSError, ValueError):
+    except (UnidentifiedImageError, OSError, SyntaxError, EOFError, ValueError):
         raise InvalidImageError("The uploaded file is not a valid JPG or PNG image.")
 
     try:

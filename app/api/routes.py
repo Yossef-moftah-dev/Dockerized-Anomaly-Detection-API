@@ -33,9 +33,9 @@ def _preprocess_upload(upload: UploadFile) -> object:
 
 @router.post("/predict")
 def predict_image(file: UploadFile = File(...)):
+    image_batch = _preprocess_upload(file)
     if not model_service.is_loaded:
         raise HTTPException(status_code=503, detail="The trained model is unavailable.")
-    image_batch = _preprocess_upload(file)
     settings = get_settings()
     try:
         return predict(image_batch, settings.classification_threshold).as_dict()
@@ -47,11 +47,14 @@ def predict_image(file: UploadFile = File(...)):
 
 @router.post("/explain")
 def explain_image(file: UploadFile = File(...)):
+    image_batch = _preprocess_upload(file)
     if not model_service.is_loaded:
         raise HTTPException(status_code=503, detail="The trained model is unavailable.")
-    image_batch = _preprocess_upload(file)
     settings = get_settings()
-    result = predict(image_batch, settings.classification_threshold)
+    try:
+        result = predict(image_batch, settings.classification_threshold)
+    except ValueError:
+        raise HTTPException(status_code=503, detail="The model produced an incompatible prediction result.")
 
     explanation = ExplanationService(settings.shap_background_path)
     try:

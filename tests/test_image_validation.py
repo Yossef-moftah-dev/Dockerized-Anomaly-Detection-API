@@ -27,6 +27,22 @@ def test_corrupted_image_rejected():
         decode_and_preprocess(b"not an image", 1024)
 
 
+def test_corrupted_image_api_returns_400_without_model(client):
+    response = client.post(
+        "/predict",
+        files={"file": ("bad.png", b"not an image", "image/png")},
+    )
+    assert response.status_code == 400
+
+
+def test_empty_image_api_returns_400_without_model(client):
+    response = client.post(
+        "/predict",
+        files={"file": ("empty.png", b"", "image/png")},
+    )
+    assert response.status_code == 400
+
+
 def test_oversized_image_rejected():
     with pytest.raises(InvalidImageError):
         decode_and_preprocess(png_bytes((1000, 1000)), 100)

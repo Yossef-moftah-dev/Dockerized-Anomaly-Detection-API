@@ -4,7 +4,7 @@ A FastAPI service for binary casting-product defect detection using the TensorFl
 
 ## Project status
 
-The software implementation is complete, but **real trained model weights and a training-only SHAP background are not present**. The API therefore starts in a degraded development state without invented predictions.
+The software implementation is complete, but **real trained model weights and a training-only SHAP background are not bundled**. The API therefore starts in a degraded development state until artifacts are provided.
 
 Missing real artifacts:
 
@@ -91,11 +91,11 @@ STRICT_MODEL_STARTUP=true docker compose up --build
 
 Set `STRICT_MODEL_STARTUP=true` in the Compose environment or `.env`. Default behavior is degraded startup for development.
 
-## Supply real artifacts
+## Fetch or supply real artifacts
 
 See [docs/model-artifact-setup.md](docs/model-artifact-setup.md).
 
-Place the real HDF5 model at `artifacts/casting_product_detection.hdf5`. Place the deterministic training-only background at `artifacts/shap_background.npy`.
+Run `python fetcher.py` to download the notebook's `casting_product_detection.hdf5` model and `class_names.json` into `artifacts/`. Place the deterministic training-only background at `artifacts/shap_background.npy`.
 
 The background must contain finite numeric values with shape `(N, 300, 300, 1)`. It must not be built from uploaded prediction images or from validation/test images.
 
@@ -151,7 +151,7 @@ The script uses the real loaded checkpoint, warm-up calls, and repeated 300x300 
 ## Known limitations
 
 - Training is intentionally skipped.
-- No real model weights are committed or downloaded.
+- Real model weights are not committed; they can be fetched locally using `fetcher.py`.
 - No real predictions or model benchmark numbers are claimed.
 - Real SHAP outputs depend on a compatible TensorFlow/Keras runtime and genuine background data.
 - The notebook's original SHAP setup used `train_sample[0]` as background; this implementation requires and validates a full batched training-only background and never substitutes uploads.
