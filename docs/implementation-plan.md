@@ -4,7 +4,7 @@
 
 This project is an educational exercise in reproducing and improving the workflow in [`notebooks/model-explainability-in-industrial-image-detection.ipynb`](../notebooks/model-explainability-in-industrial-image-detection.ipynb), then serving the resulting model. Keep the faithful reproduction separate from later improvements so it is always clear which results follow the original notebook and which come from a more reliable evaluation process.
 
-Work in small, reviewable steps. Use GitHub Codespaces Free and GitHub Copilot Free for lightweight development and tests. Use Kaggle Notebooks for model training and other intensive computation. Keep datasets outside the Git repository, and keep trained model files and other generated artifacts outside the source tree (for example, in Kaggle storage or a local ignored artifact directory). Do not add dependencies unless a planned phase needs them; check the existing environment first.
+Work in small, reviewable steps. Use GitHub Codespaces Free and GitHub Copilot Free for lightweight development and tests. Use Kaggle Notebooks for model training and other intensive computation. Keep the dataset, model weights, and generated dataset-derived artifacts private and outside Git unless distribution rights are established. Keep these files outside the source tree (for example, in Kaggle storage or a local ignored artifact directory). Do not add dependencies unless a planned phase needs them; check the existing environment first.
 
 The scope of this plan is documentation only: it does not edit the original notebook, start training, download data, or create model weights. This project is for personal educational use, not commercial or production inspection.
 
@@ -25,6 +25,7 @@ The scope of this plan is documentation only: it does not edit the original note
   4. `Flatten` → `Dense(224, ReLU)` → `Dropout(0.2)` → `Dense(1, sigmoid)`
 - Preserve the original training method: binary cross-entropy, Adam, accuracy, up to 20 epochs, early stopping on `val_loss` with patience 2, and a best-only checkpoint monitored on `val_loss`.
 - Preserve the notebook's original evaluation setup in this reproduction: it supplies the `test` directory as validation data and later computes predictions, a confusion matrix, and a classification report from that same directory.
+- Preserve the original behavior that evaluates the in-memory model after epoch 16. Even if the best-only checkpoint was saved at epoch 14, epoch 16 is the final model state in memory and is therefore the model used for the reported Phase 1 predictions; the saved checkpoint is a separate artifact and must not be silently substituted for that in-memory model.
 - Record environment and dependency versions needed to interpret a reproduction. Prefer the already available TensorFlow/Keras environment rather than installing a broad stack preemptively.
 
 ### Original evaluation limitations to explain
@@ -51,6 +52,7 @@ The reproduction uses the original architecture, preprocessing, training setting
 - Seed Python, NumPy, TensorFlow/Keras, and data-loader shuffling. Enable deterministic TensorFlow operations where supported and document framework, device, and version details; exact reproducibility can still vary across hardware and library versions.
 - Train using the training partition and validate using only the new validation subset. Keep early stopping and checkpoint selection tied to validation loss.
 - Configure the checkpoint to save the best validation-loss model to an artifact location outside tracked source files. After training, explicitly reload that checkpoint before validation/final evaluation and inference. Save a small metadata record alongside it (input size, grayscale mode, normalization, class mapping, threshold, and relevant library versions); keep both model and metadata out of the source tree.
+- Treat the sigmoid value as P(OK), because the positive class is `OK=1`: P(Defective) = 1 - P(OK). Define a classification threshold `tau` and predict OK when P(OK) >= `tau`, otherwise predict Defective; choose and freeze `tau` from validation data only (unless the plan intentionally defaults to `tau=0.5`) and record it with the checkpoint metadata.
 - Use validation results to make any training or threshold choices. Evaluate the untouched test set once after those choices are fixed. Report confusion matrix, per-class precision/recall/F1, and accuracy; include the classification threshold and class order.
 - Run this computationally intensive work in Kaggle, not in a Free Codespace. Transfer only the required model artifact and metadata when a later local inference step needs them; the plan does not require downloading them now.
 
@@ -85,12 +87,12 @@ DeepExplainer runs on the trained model with the expected input shape, uses a do
 - Create a clean inference module separate from training code. It should load the externally supplied best checkpoint once, expose a prediction function, and centralize the required grayscale conversion, 300 × 300 resize, normalization, and output-to-label mapping. Do not include training or dataset-loading behavior in the API process.
 - Implement a small FastAPI application:
   - `GET /health` reports whether the service and model are ready.
-  - `POST /predict` accepts one image and returns a clearly named probability, predicted class, and label mapping. Since the model's sigmoid is trained with `OK=1`, document that the output is the OK probability; defect probability is its complement.
-  - `POST /explain` may be included for bounded, explicitly requested explanations if the installed SHAP/TensorFlow combination supports it. Keep it optional because explanation generation can be expensive; do not make routine predictions wait for SHAP.
+  - `POST /predict` accepts one image and returns a clearly named probability, predicted class, and label mapping. The sigmoid output is P(OK), P(Defective) = 1 - P(OK), and the deployed classification threshold `tau` predicts OK when P(OK) >= `tau` and Defective otherwise.
+  - `POST /explain` is a required final project endpoint for bounded, explicitly requested explanations. It may be deferred during the initial API implementation, but it must be completed and validated in the final project. If SHAP/TensorFlow runtime support is unavailable, document and test a clear explicit error rather than silently omitting the endpoint.
 - Validate uploaded files before inference: enforce an allowed image format and configured size limit, reject empty/corrupt or undecodable input with a clear client error, and handle grayscale/RGB inputs consistently. Avoid returning internal paths or stack traces to API clients.
 - Keep the model artifact separate from source code. Load it from a documented runtime path or read-only mounted artifact directory; fail clearly at startup if it is missing or incompatible. Do not put datasets or model weights in the Docker build context or image.
 - Package the service in Docker with only the runtime dependencies it needs. Keep the image configuration minimal and reproducible, and document how to provide the model artifact at runtime. Build/test in Codespaces only if resources permit; training remains a Kaggle task.
-- Expose only the routes needed for this educational demo. Treat `/explain` as a potentially slow endpoint and bound input/background sizes.
+- Expose only the routes needed for this educational demo. Treat the required `/explain` endpoint as a potentially slow endpoint and bound input/background sizes.
 
 ### Completion check
 
