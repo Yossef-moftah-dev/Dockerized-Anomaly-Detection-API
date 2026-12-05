@@ -1,0 +1,11 @@
+tensorflow-cpu==2.18.1
+keras==3.8.0
+shap==0.46.0
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+Pillow==11.1.0
+numpy==1.26.4
+pydantic-settings==2.7.1
+pytest==8.3.4
+httpx==0.28.1

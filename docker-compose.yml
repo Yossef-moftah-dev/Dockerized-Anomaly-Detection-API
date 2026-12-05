@@ -1,0 +1,15 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      MODEL_PATH: /app/artifacts/casting_product_detection.hdf5
+      SHAP_BACKGROUND_PATH: /app/artifacts/shap_background.npy
+      MAX_UPLOAD_SIZE_MB: "10"
+      CLASSIFICATION_THRESHOLD: "0.5"
+      STRICT_MODEL_STARTUP: "false"
+    volumes:
+      - ./artifacts:/app/artifacts:ro
